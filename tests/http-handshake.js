@@ -2,6 +2,11 @@
 // 페이즈 1: 기존 단일 AUTH_TOKEN 동작 (하위호환 보증)
 // 페이즈 2: AUTH_TOKENS 다중 토큰(라벨:토큰) + /healthz 라벨별 사용량 노출
 // 페이즈 3: AUTH_TOKENS 형식 오류 시 기동 거부
+// 페이즈 4: LABEL_QUOTAS 설정이 /healthz에 라벨별 캡으로 반영되는지 (ping만 사용 — 이 스위트는
+//   실제 외부 API를 호출하지 않는다는 프로젝트 규칙(smoke.js 동일)을 따른다. 라벨 캡이
+//   실제로 요청을 차단하는지 + AsyncLocalStorage가 tools.js callTool까지 전파되는지는
+//   fetch를 모킹할 수 있는 tests/cache-usage.test.js 유닛 테스트에서 검증한다.)
+// 페이즈 5: LABEL_QUOTAS 설정 오류 시 기동 거부
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
@@ -167,10 +172,71 @@ async function phaseBadFormat() {
   }
 }
 
+// --- 페이즈 4: LABEL_QUOTAS → /healthz 라벨별 캡 노출 + clients.counts 하위호환 ---
+async function phaseLabelQuotas() {
+  const PORT = 18791;
+  const BASE = `http://127.0.0.1:${PORT}`;
+  const child = spawnServer(
+    { AUTH_TOKEN: 'admin-tok', AUTH_TOKENS: 'playmcp:tok-play', LABEL_QUOTAS: 'playmcp:25%' },
+    PORT,
+  );
+  try {
+    await waitForServer(BASE);
+
+    // playmcp/default 각각 1회 이상 요청 발생시키기 (ping — 실제 API 호출 없음)
+    await mcpPost(`${BASE}/mcp`, PING, { Authorization: 'Bearer tok-play' });
+    await mcpPost(`${BASE}/mcp`, PING, { Authorization: 'Bearer admin-tok' });
+
+    const health = await (await fetch(`${BASE}/healthz`)).json();
+    const labels = health.labels || {};
+
+    report(
+      labels.playmcp?.cap === '25%' && labels.playmcp?.calls?.datago?.limit === 2000,
+      'P4 healthz labels — playmcp 캡 25% (datago limit 2000) 반영',
+      `labels.playmcp=${JSON.stringify(labels.playmcp)}`,
+    );
+    report(
+      labels.default?.cap === null,
+      'P4 healthz labels — 캡 미설정 라벨(default)은 무제한(cap null)',
+      `labels.default=${JSON.stringify(labels.default)}`,
+    );
+    // 기존 clients.counts 형태 하위호환 (http-server.js 통합 리팩터 이후에도 유지돼야 함)
+    const c = health.clients?.counts || {};
+    report(
+      c.playmcp >= 1 && c.default >= 1,
+      'P4 healthz clients.counts 하위호환 유지',
+      `clients=${JSON.stringify(health.clients)}`,
+    );
+  } finally {
+    child.kill();
+  }
+}
+
+// --- 페이즈 5: LABEL_QUOTAS 설정 오류 → 기동 거부 ---
+async function phaseBadLabelQuotas() {
+  const cases = [
+    { name: 'P5 LABEL_QUOTAS 미등록 라벨 → 기동 거부', port: 18792, env: { AUTH_TOKEN: 'x', LABEL_QUOTAS: 'ghost:25%' } },
+    { name: 'P5 LABEL_QUOTAS % 누락 → 기동 거부', port: 18793, env: { AUTH_TOKEN: 'x', AUTH_TOKENS: 'playmcp:tok', LABEL_QUOTAS: 'playmcp:2000' } },
+    { name: 'P5 LABEL_QUOTAS 라벨 중복 → 기동 거부', port: 18794, env: { AUTH_TOKEN: 'x', AUTH_TOKENS: 'playmcp:tok', LABEL_QUOTAS: 'playmcp:10%,playmcp:20%' } },
+  ];
+  for (const { name, port, env } of cases) {
+    const child = spawnServer(env, port);
+    try {
+      const code = await waitForExit(child);
+      report(code !== 0, name, `exitCode=${code}`);
+    } catch (err) {
+      report(false, name, err.message);
+      child.kill();
+    }
+  }
+}
+
 try {
   await phaseSingleToken();
   await phaseMultiToken();
   await phaseBadFormat();
+  await phaseLabelQuotas();
+  await phaseBadLabelQuotas();
 } catch (err) {
   report(false, '테스트 실행', err.message);
 }

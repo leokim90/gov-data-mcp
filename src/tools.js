@@ -31,7 +31,14 @@ export const tools = [
   {
     name: 'fetch_mss_biz',
     description:
-      '중소벤처기업부 사업공고 목록을 가져온다. 신청기간·담당자·첨부파일 정보 포함. 환경변수 DATA_GO_KR_SERVICE_KEY 필요.',
+      "Retrieves business support program announcements from Korea's Ministry of SMEs and Startups(중소벤처기업부), including application periods, contact info, and attachments. Requires DATA_GO_KR_SERVICE_KEY.",
+    annotations: {
+      title: 'Ministry of SMEs and Startups Announcements',
+      readOnlyHint: true,
+      destructiveHint: false,
+      openWorldHint: true,
+      idempotentHint: true,
+    },
     inputSchema: {
       type: 'object',
       properties: {
@@ -52,7 +59,14 @@ export const tools = [
   {
     name: 'fetch_gov24_services',
     description:
-      '정부24 공공서비스(혜택) 목록을 키워드로 검색한다. 예: "소상공인", "청년창업", "중소기업". 환경변수 DATA_GO_KR_SERVICE_KEY 필요.',
+      'Searches public administrative services and benefits on Gov24(정부24) by keyword, e.g. "소상공인"(small business), "청년창업"(youth startup). Requires DATA_GO_KR_SERVICE_KEY.',
+    annotations: {
+      title: 'Gov24 Public Service Search',
+      readOnlyHint: true,
+      destructiveHint: false,
+      openWorldHint: true,
+      idempotentHint: true,
+    },
     inputSchema: {
       type: 'object',
       properties: {
@@ -70,7 +84,14 @@ export const tools = [
   {
     name: 'fetch_bizinfo_programs',
     description:
-      '기업마당(bizinfo.go.kr) 지원사업을 조회한다. NIPA·KISA·중진공·TIPA 등 전 부처 산하기관 공고를 통합 제공. 환경변수 BIZINFO_API_KEY 필요.',
+      'Retrieves support programs from Bizinfo(기업마당, bizinfo.go.kr), aggregating announcements from NIPA, KISA, and other government-affiliated agencies. Requires BIZINFO_API_KEY.',
+    annotations: {
+      title: 'Bizinfo Support Program Search',
+      readOnlyHint: true,
+      destructiveHint: false,
+      openWorldHint: true,
+      idempotentHint: true,
+    },
     inputSchema: {
       type: 'object',
       properties: {
@@ -86,7 +107,14 @@ export const tools = [
   {
     name: 'fetch_nara_bids',
     description:
-      '나라장터 입찰공고를 조회한다. type으로 용역/공사/물품/외자 선택 가능. keyword로 공고명 검색 가능. 환경변수 DATA_GO_KR_SERVICE_KEY 필요.',
+      "Searches public bid announcements on Nara Marketplace(나라장터), Korea's public procurement platform. Supports filtering by type (service/construction/goods/foreign) and keyword. Requires DATA_GO_KR_SERVICE_KEY.",
+    annotations: {
+      title: 'Nara Marketplace Bid Search',
+      readOnlyHint: true,
+      destructiveHint: false,
+      openWorldHint: true,
+      idempotentHint: true,
+    },
     inputSchema: {
       type: 'object',
       properties: {
@@ -114,7 +142,14 @@ export const tools = [
   {
     name: 'fetch_smes_notices',
     description:
-      '중소벤처24(smes.go.kr) 산하기관 공고를 조회한다. 마감일 지난 공고는 자동 제외. 환경변수 SMES_API_KEY 필요.',
+      'Retrieves affiliated-agency announcements from SMES24(중소벤처24, smes.go.kr), automatically excluding notices past their deadline. Requires SMES_API_KEY.',
+    annotations: {
+      title: 'SMES24 Notice Search',
+      readOnlyHint: true,
+      destructiveHint: false,
+      openWorldHint: true,
+      idempotentHint: true,
+    },
     inputSchema: {
       type: 'object',
       properties: {
@@ -127,7 +162,14 @@ export const tools = [
   {
     name: 'fetch_gov24_service_detail',
     description:
-      '정부24 공공서비스 상세 정보를 조회한다. fetch_gov24_services로 얻은 serviceId를 넘기면 신청자격·구비서류·지원금액 등 상세 내용을 반환한다. 환경변수 DATA_GO_KR_SERVICE_KEY 필요.',
+      'Retrieves detailed information for a Gov24(정부24) public service — eligibility, required documents, and support amount — using the serviceId returned by fetch_gov24_services. Requires DATA_GO_KR_SERVICE_KEY.',
+    annotations: {
+      title: 'Gov24 Public Service Detail',
+      readOnlyHint: true,
+      destructiveHint: false,
+      openWorldHint: true,
+      idempotentHint: true,
+    },
     inputSchema: {
       type: 'object',
       properties: {
@@ -201,7 +243,12 @@ export function createMcpServer() {
   );
 
   server.setRequestHandler(ListToolsRequestSchema, async () => ({
-    tools: tools.map(({ name, description, inputSchema }) => ({ name, description, inputSchema })),
+    tools: tools.map(({ name, description, inputSchema, annotations }) => ({
+      name,
+      description,
+      inputSchema,
+      annotations,
+    })),
   }));
 
   server.setRequestHandler(CallToolRequestSchema, async (req) =>
