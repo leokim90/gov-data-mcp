@@ -77,7 +77,7 @@ Claude에 자연어로 요청:
 - `pageNo` (number, 기본 1)
 - `type` (string, 기본 "Servc"): "Servc"(용역) | "Cnstwk"(공사) | "Thng"(물품) | "Frgcpt"(외자)
 - `keyword` (string, 선택): 공고명 키워드 검색
-- `inqryBgnDt` / `inqryEndDt` (string, YYYYMMDDHHMM): 조회 기간 (미지정 시 최근 30일 자동)
+- `inqryBgnDt` / `inqryEndDt` (string, YYYYMMDDHHMM): 조회 기간 (미지정 시 오늘 포함 최근 7일). 조달청 제한으로 한 번에 양 끝 날짜 포함 7일까지만 조회됨
 
 ### `fetch_smes_notices`
 - `numOfRows` (number, 기본 20)

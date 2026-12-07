@@ -101,7 +101,8 @@ export const tools = [
         keyword: { type: 'string', description: '공고명 키워드 검색 (선택)' },
         inqryBgnDt: {
           type: 'string',
-          description: '조회 시작일시 YYYYMMDDHHMM (선택)',
+          description:
+            '조회 시작일시 YYYYMMDDHHMM (선택, 기본 6일 전). 한 번에 양 끝 날짜 포함 7일까지만 조회된다. 더 긴 기간은 7일씩 나눠 호출',
         },
         inqryEndDt: {
           type: 'string',

@@ -19,6 +19,15 @@ function toInqryDt(date) {
   );
 }
 
+// YYYYMMDDHHMM 문자열을 days일 옮긴다 (한쪽 날짜만 받았을 때 반대쪽을 채우는 용도)
+function shiftInqryDt(dt, days) {
+  const [y, m, d, h, min] = [dt.slice(0, 4), dt.slice(4, 6), dt.slice(6, 8), dt.slice(8, 10), dt.slice(10, 12)].map(Number);
+  return toInqryDt(new Date(y, m - 1, d + days, h, min));
+}
+
+// 조회 기간 상한: 2026-11-10부터 양 끝 날짜를 포함해 7일. 정확히 7일 전부터 조회해도 [07] 에러(2026-12-07 실 API 검증)
+const MAX_SPAN_DAYS = 6;
+
 // 나라장터 입찰공고 조회 (기본: 용역)
 export async function fetchNaraBidList({
   numOfRows = 20,
@@ -44,13 +53,11 @@ export async function fetchNaraBidList({
   // 미설정 시 "필수값 입력 에러"로 조용히 빈 배열이 반환되므로 기본값을 채운다
   url.searchParams.set('inqryDiv', '1');
 
-  // 조회기간 기본값: 최근 30일 ~ 현재 (호출자가 명시하면 그 값 사용)
-  if (!inqryBgnDt || !inqryEndDt) {
-    const now = new Date();
-    const from = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
-    inqryBgnDt = inqryBgnDt || toInqryDt(from);
-    inqryEndDt = inqryEndDt || toInqryDt(now);
+  // 조회기간 기본값: 오늘 포함 최근 7일. 한쪽만 주면 그 날짜 기준 7일 (둘 다 주면 그대로 사용)
+  if (!inqryEndDt) {
+    inqryEndDt = inqryBgnDt ? shiftInqryDt(inqryBgnDt, MAX_SPAN_DAYS) : toInqryDt(new Date());
   }
+  inqryBgnDt = inqryBgnDt || shiftInqryDt(inqryEndDt, -MAX_SPAN_DAYS);
   url.searchParams.set('inqryBgnDt', inqryBgnDt);
   url.searchParams.set('inqryEndDt', inqryEndDt);
 

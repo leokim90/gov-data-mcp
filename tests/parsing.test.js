@@ -299,6 +299,29 @@ describe('fetchNaraBidList (나라장터 JSON)', () => {
     assert.match(capturedUrl, /inqryEndDt=\d{12}/);
   });
 
+  // 2026-11-10부터 조달청이 조회 기간을 양 끝 날짜 포함 7일로 제한. 하루만 넘어도 [07] 에러로 0건이다
+  const spanDays = () => {
+    const at = (k) => {
+      const [, y, m, d] = new URL(capturedUrl).searchParams.get(k).match(/^(\d{4})(\d\d)(\d\d)/);
+      return Date.UTC(y, m - 1, d);
+    };
+    return (at('inqryEndDt') - at('inqryBgnDt')) / 864e5 + 1;
+  };
+
+  test('날짜를 안 주면 오늘 포함 7일을 조회한다', async () => {
+    mockFetch(fixture('nara-list.json'));
+    await fetchNaraBidList();
+    assert.equal(spanDays(), 7);
+  });
+
+  test('한쪽 날짜만 주면 그 날짜 기준 7일을 조회한다', async () => {
+    mockFetch(fixture('nara-list.json'));
+    await fetchNaraBidList({ inqryEndDt: '202601312359' });
+    assert.match(capturedUrl, /inqryBgnDt=20260125/);
+    await fetchNaraBidList({ inqryBgnDt: '202601010000' });
+    assert.match(capturedUrl, /inqryEndDt=20260107/);
+  });
+
   test('호출자가 날짜를 주면 그 값을 사용한다', async () => {
     mockFetch(fixture('nara-list.json'));
     await fetchNaraBidList({ inqryBgnDt: '202601010000', inqryEndDt: '202601312359' });
